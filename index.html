@@ -540,7 +540,7 @@
             outline: 3px solid #60a5fa;
             outline-offset: 3px;
         }
-
+    
         /* Card grows with the typed text instead of reserving full height */
         .message-placeholder { display: none; }
         .message { position: static; }
@@ -638,7 +638,7 @@
 
             // ---------- CUSTOM HEARTFELT MESSAGE ----------
             const fullMessage = [
-                "Happy 26th Birthday, Thet Htar! 🎂 Even though it’s been over a month since we broke up, I still find myself thinking of you and remembering how deeply I loved you. 💭 I truly wanted to give you everything and be the person who made your days lighter and happier. 🌷",
+                "Happy 26th Birthday, Thet Htar! 🎂 Even though it’s been over a month since we broke up, I still find myself thinking of you and remembering how deeply I loved you. 💭🌷",
                 "Even though we’re walking different paths now, I still genuinely want the best for you. 🌿 I’m moving forward on my own chapter, carrying only good memories and a quiet wish for your life to be filled with good things. ✨",
                 "Wishing you a truly happy birthday and a warm, peaceful Christmas this year. 🎄 As 2027 begins, may the new year bring you genuine peace, happiness, and all the dreams your heart hopes for. 🌟 Take good care of yourself, Thet Htar. 🤍"
             ];
@@ -960,6 +960,9 @@
             }
 
             // ---------- FIREWORKS ON CLOSE ----------
+            const closingAudio = new Audio('https://github.com/Thura-28/my-audio-assets/raw/refs/heads/main/viacheslavstarostin-jingle-bells-645440_X8nZPJ8w.mp3');
+            closingAudio.preload = 'auto';
+
             function startFireworks() {
                 if (animationFrame) cancelAnimationFrame(animationFrame);
                 if (confettiTimeout) clearTimeout(confettiTimeout);
@@ -976,10 +979,13 @@
                     const w = window.innerWidth, h = window.innerHeight;
                     ctx.clearRect(0, 0, w, h);
 
-                    if (now - start < 4500 && now >= nextLaunch) {
+                    // keep launching while the closing song plays (4.5s if it cannot play)
+                    const musicOn = !closingAudio.paused && !closingAudio.ended;
+                    const launching = musicOn || now - start < 4500;
+                    if (launching && now >= nextLaunch) {
                         const y = h + 10, targetY = h * (0.12 + Math.random() * 0.35);
                         rockets.push({ x: w * (0.12 + Math.random() * 0.76), y, targetY, color: pick() });
-                        nextLaunch = now + 320;
+                        nextLaunch = now + 450;
                     }
 
                     rockets = rockets.filter(r => {
@@ -1013,7 +1019,7 @@
                     });
                     ctx.globalAlpha = 1;
 
-                    if (now - start < 4500 || rockets.length || sparks.length) {
+                    if (launching || rockets.length || sparks.length) {
                         animationFrame = requestAnimationFrame(frame);
                     } else {
                         confettiActive = false;
@@ -1025,6 +1031,7 @@
 
             // ---------- OPEN / CLOSE CONTROLS ----------
             function openCard() {
+                closingAudio.pause();
                 if (card.classList.contains('open')) return;
                 card.classList.add('open');
                 card.removeAttribute('role');
@@ -1056,6 +1063,8 @@
                 birthdayAudio.currentTime = 0;
 
                 window.scrollTo({ top: 0, behavior: 'smooth' });
+                closingAudio.currentTime = 0;
+                closingAudio.play().catch(() => {});
                 startFireworks();
             }
 

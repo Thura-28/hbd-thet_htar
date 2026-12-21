@@ -540,6 +540,10 @@
             outline: 3px solid #60a5fa;
             outline-offset: 3px;
         }
+
+        /* Card grows with the typed text instead of reserving full height */
+        .message-placeholder { display: none; }
+        .message { position: static; }
     </style>
 </head>
 <body>
@@ -668,6 +672,9 @@
             });
 
             let typingTimer = null;
+            let followTyping = true;
+            ['wheel', 'touchmove'].forEach(type =>
+                window.addEventListener(type, () => { followTyping = false; }, { passive: true }));
             let openDelayTimer = null;
 
             function resetTypewriter() {
@@ -682,11 +689,13 @@
             function revealWish() {
                 if (card.classList.contains('open')) {
                     card.classList.add('wish-visible');
+                    if (followTyping) closeWrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                 }
             }
 
             function startTypewriter() {
                 resetTypewriter();
+                followTyping = true;
                 typedMessageEl.innerHTML = '';
 
                 const paragraphEls = fullMessage.map(() => {
@@ -704,6 +713,11 @@
                 let hlSpan = null;
 
                 function typeNext() {
+                    // keep the typing line in view unless the reader has scrolled
+                    if (followTyping && caret.isConnected) {
+                        const over = caret.getBoundingClientRect().bottom - (window.innerHeight - 90);
+                        if (over > 0) window.scrollBy(0, over);
+                    }
                     if (currentP >= fullMessage.length) {
                         caret.remove();
                         typingTimer = null;
@@ -945,6 +959,70 @@
                 }, 7000);
             }
 
+            // ---------- FIREWORKS ON CLOSE ----------
+            function startFireworks() {
+                if (animationFrame) cancelAnimationFrame(animationFrame);
+                if (confettiTimeout) clearTimeout(confettiTimeout);
+                confettiActive = true;
+
+                const colors = ['#4f46e5', '#2563eb', '#db2777', '#f59e0b', '#7c3aed', '#0891b2'];
+                const pick = () => colors[Math.floor(Math.random() * colors.length)];
+                let rockets = [], sparks = [], nextLaunch = 0, start = null, last = null;
+
+                function frame(now) {
+                    if (start === null) { start = now; last = now; }
+                    const step = Math.min((now - last) / 16.7, 3); // same speed on 60Hz and 120Hz
+                    last = now;
+                    const w = window.innerWidth, h = window.innerHeight;
+                    ctx.clearRect(0, 0, w, h);
+
+                    if (now - start < 4500 && now >= nextLaunch) {
+                        const y = h + 10, targetY = h * (0.12 + Math.random() * 0.35);
+                        rockets.push({ x: w * (0.12 + Math.random() * 0.76), y, targetY, color: pick() });
+                        nextLaunch = now + 320;
+                    }
+
+                    rockets = rockets.filter(r => {
+                        r.y -= 11 * step;
+                        ctx.globalAlpha = 1;
+                        ctx.fillStyle = r.color;
+                        ctx.fillRect(r.x - 2, r.y, 4, 14);
+                        if (r.y > r.targetY) return true;
+                        for (let i = 0; i < 70; i++) {
+                            const angle = Math.PI * 2 * i / 70;
+                            const speed = 1.5 + Math.random() * 4;
+                            sparks.push({ x: r.x, y: r.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                                          life: 1, color: r.color });
+                        }
+                        return false;
+                    });
+
+                    sparks = sparks.filter(p => {
+                        p.x += p.vx * step;
+                        p.y += p.vy * step;
+                        p.vx *= Math.pow(0.975, step);
+                        p.vy = p.vy * Math.pow(0.975, step) + 0.05 * step;
+                        p.life -= 0.013 * step;
+                        if (p.life <= 0) return false;
+                        ctx.globalAlpha = p.life;
+                        ctx.fillStyle = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
+                        ctx.fill();
+                        return true;
+                    });
+                    ctx.globalAlpha = 1;
+
+                    if (now - start < 4500 || rockets.length || sparks.length) {
+                        animationFrame = requestAnimationFrame(frame);
+                    } else {
+                        confettiActive = false;
+                        ctx.clearRect(0, 0, w, h);
+                    }
+                }
+                animationFrame = requestAnimationFrame(frame);
+            }
+
             // ---------- OPEN / CLOSE CONTROLS ----------
             function openCard() {
                 if (card.classList.contains('open')) return;
@@ -976,6 +1054,9 @@
 
                 birthdayAudio.pause();
                 birthdayAudio.currentTime = 0;
+
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                startFireworks();
             }
 
             card.addEventListener('click', () => {
